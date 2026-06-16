@@ -72,6 +72,14 @@ pub struct MultiSelect<'a, T> {
     /// Default indexes of options to be selected from the start.
     pub default: Option<Vec<usize>>,
 
+    /// Indexes of options that behave as a single-select: when the cursor
+    /// highlights such an option and Space or Enter is pressed, all other
+    /// selections are cleared, only this option is marked, and the prompt
+    /// is submitted immediately. Exclusive rows are rendered with the
+    /// `exclusive_checkbox` style from `RenderConfig` instead of the
+    /// regular `[ ]` / `[x]` checkboxes.
+    pub exclusive_options: Option<Vec<usize>>,
+
     /// Help message to be presented to the user.
     pub help_message: Option<&'a str>,
 
@@ -224,6 +232,7 @@ where
             message,
             options,
             default: None,
+            exclusive_options: None,
             help_message: Self::DEFAULT_HELP_MESSAGE,
             page_size: Self::DEFAULT_PAGE_SIZE,
             vim_mode: Self::DEFAULT_VIM_MODE,
@@ -309,6 +318,22 @@ where
     /// option list.
     pub fn with_all_selected_by_default(mut self) -> Self {
         self.default = Some((0..self.options.len()).collect::<Vec<_>>());
+        self
+    }
+
+    /// Marks the given indexes as exclusive (single-select) options.
+    ///
+    /// When the cursor is on an exclusive option and the user presses Space
+    /// or Enter, all other selections are cleared, only this option is
+    /// marked as selected, and the prompt is submitted immediately. This is
+    /// useful for action-like rows such as "Rescan network" inside an
+    /// otherwise normal multi-select list.
+    ///
+    /// Indexes that are out of range for the options list are ignored.
+    /// Exclusive rows are rendered using `RenderConfig::exclusive_checkbox`
+    /// instead of the regular checkbox glyphs.
+    pub fn with_exclusive_options(mut self, indexes: &'a [usize]) -> Self {
+        self.exclusive_options = Some(indexes.to_vec());
         self
     }
 

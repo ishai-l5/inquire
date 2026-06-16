@@ -131,6 +131,15 @@ pub struct RenderConfig<'a> {
     /// option value to the right.
     pub unselected_checkbox: Styled<&'a str>,
 
+    /// Checkbox rendered for exclusive (single-select) rows in multi-select
+    /// options. Exclusive rows submit immediately when toggled, so they
+    /// never appear in the regular checked/unchecked states.
+    ///
+    /// Note: a space character will be added to separate the checkbox
+    /// from a possible prefix, and to separate the checkbox from the
+    /// option value to the right.
+    pub exclusive_checkbox: Styled<&'a str>,
+
     /// Definition of index prefixes in option lists.
     pub option_index_prefix: IndexPrefix,
 
@@ -184,6 +193,7 @@ impl<'a> RenderConfig<'a> {
             scroll_down_prefix: Styled::new("v"),
             selected_checkbox: Styled::new("[x]"),
             unselected_checkbox: Styled::new("[ ]"),
+            exclusive_checkbox: Styled::new("[>]"),
             option_index_prefix: IndexPrefix::None,
             option: StyleSheet::empty(),
             selected_option: None,
@@ -218,6 +228,7 @@ impl<'a> RenderConfig<'a> {
             scroll_down_prefix: Styled::new("v"),
             selected_checkbox: Styled::new("[x]").with_fg(Color::LightGreen),
             unselected_checkbox: Styled::new("[ ]"),
+            exclusive_checkbox: Styled::new("[>]").with_fg(Color::LightYellow),
             option_index_prefix: IndexPrefix::None,
             option: StyleSheet::empty(),
             selected_option: Some(StyleSheet::new().with_fg(Color::LightCyan)),
@@ -302,6 +313,13 @@ impl<'a> RenderConfig<'a> {
     /// Sets the styled component for unselected checkboxes.
     pub fn with_unselected_checkbox(mut self, unselected_checkbox: Styled<&'a str>) -> Self {
         self.unselected_checkbox = unselected_checkbox;
+        self
+    }
+
+    /// Sets the styled component for exclusive (single-select) checkboxes
+    /// in multi-select options.
+    pub fn with_exclusive_checkbox(mut self, exclusive_checkbox: Styled<&'a str>) -> Self {
+        self.exclusive_checkbox = exclusive_checkbox;
         self
     }
 

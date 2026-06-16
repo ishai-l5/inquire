@@ -258,6 +258,50 @@ fn keep_filter_false_should_reset_option_list() {
 }
 
 #[test]
+fn exclusive_option_space_auto_submits() {
+    // Cursor lands on the exclusive option, Space alone should submit
+    // with only that option selected.
+    let mut backend = fake_backend(vec![
+        Key::Down(KeyModifiers::NONE),
+        Key::Down(KeyModifiers::NONE),
+        Key::Down(KeyModifiers::NONE),
+        Key::Char(' ', KeyModifiers::NONE),
+    ]);
+
+    let options = vec!["dev0", "dev1", "dev2", "rescan"];
+
+    let ans = MultiSelect::new("Question", options)
+        .with_exclusive_options(&[3])
+        .prompt_with_backend(&mut backend)
+        .unwrap();
+
+    assert_eq!(vec![ListOption::new(3, "rescan")], ans);
+}
+
+#[test]
+fn exclusive_option_enter_overrides_other_selections() {
+    // Toggle option 0 normally, then move cursor onto the exclusive
+    // option and press Enter. The exclusive option should be the only
+    // entry returned, replacing the prior selection.
+    let mut backend = fake_backend(vec![
+        Key::Char(' ', KeyModifiers::NONE), // toggle option 0
+        Key::Down(KeyModifiers::NONE),
+        Key::Down(KeyModifiers::NONE),
+        Key::Down(KeyModifiers::NONE),
+        Key::Enter,
+    ]);
+
+    let options = vec!["dev0", "dev1", "dev2", "rescan"];
+
+    let ans = MultiSelect::new("Question", options)
+        .with_exclusive_options(&[3])
+        .prompt_with_backend(&mut backend)
+        .unwrap();
+
+    assert_eq!(vec![ListOption::new(3, "rescan")], ans);
+}
+
+#[test]
 // Anti-regression test: https://github.com/mikaelmello/inquire/issues/294
 fn first_option_renders_on_new_line_without_filtering() {
     use crate::{

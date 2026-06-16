@@ -51,6 +51,7 @@ pub trait MultiSelectBackend: CommonBackend {
         &mut self,
         page: Page<'_, ListOption<D>>,
         checked: &BTreeSet<usize>,
+        exclusive: &BTreeSet<usize>,
     ) -> Result<()>;
 }
 
@@ -425,6 +426,7 @@ where
         &mut self,
         page: Page<'_, ListOption<D>>,
         checked: &BTreeSet<usize>,
+        exclusive: &BTreeSet<usize>,
     ) -> Result<()> {
         for (idx, option) in page.content.iter().enumerate() {
             self.print_option_prefix(idx, &page)?;
@@ -436,9 +438,12 @@ where
                 self.frame_renderer.write(" ")?;
             }
 
-            let mut checkbox = match checked.contains(&option.index) {
-                true => self.render_config.selected_checkbox,
-                false => self.render_config.unselected_checkbox,
+            let mut checkbox = if exclusive.contains(&option.index) {
+                self.render_config.exclusive_checkbox
+            } else if checked.contains(&option.index) {
+                self.render_config.selected_checkbox
+            } else {
+                self.render_config.unselected_checkbox
             };
 
             match (self.render_config.selected_option, page.cursor) {
@@ -907,6 +912,7 @@ pub(crate) mod test {
 
     /// Helper to create a Backend with the given RenderConfig and run a closure,
     /// returning the output token queue.
+    #[allow(clippy::large_types_passed_by_value)]
     fn run_with_config<F>(render_config: RenderConfig<'_>, f: F) -> VecDeque<MockTerminalToken>
     where
         F: FnOnce(&mut Backend<'_, MockInputReader, MockTerminal<'_>>),

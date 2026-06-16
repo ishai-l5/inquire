@@ -14,11 +14,16 @@ pub enum ActionResult {
     /// The action either didn't result in a state change or the state
     /// change does not require a redraw.
     Clean,
+
+    /// The action requests that the prompt's `submit` hook be invoked
+    /// immediately, as if the user had pressed the Submit key.
+    Submit,
 }
 
 impl ActionResult {
     pub fn merge(self, other: Self) -> Self {
         match (self, other) {
+            (Self::Submit, _) | (_, Self::Submit) => Self::Submit,
             (Self::NeedsRedraw, _) | (_, Self::NeedsRedraw) => Self::NeedsRedraw,
             (Self::Clean, Self::Clean) => Self::Clean,
         }
@@ -151,7 +156,17 @@ where
                         ActionResult::NeedsRedraw
                     }
                     Action::Interrupt => return Err(InquireError::OperationInterrupted),
-                    Action::Inner(inner_action) => self.handle(inner_action)?,
+                    Action::Inner(inner_action) => {
+                        let result = self.handle(inner_action)?;
+                        if matches!(result, ActionResult::Submit) {
+                            if let Some(answer) = self.submit()? {
+                                break answer;
+                            }
+                            ActionResult::NeedsRedraw
+                        } else {
+                            result
+                        }
+                    }
                 };
             }
         };

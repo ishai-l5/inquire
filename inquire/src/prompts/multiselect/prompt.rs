@@ -23,6 +23,7 @@ pub struct MultiSelectPrompt<'a, T> {
     help_message: Option<&'a str>,
     cursor_index: usize,
     checked: BTreeSet<usize>,
+    exclusive_options: BTreeSet<usize>,
     input: Option<Input>,
     scored_options: Vec<usize>,
     scorer: Scorer<'a, T>,
@@ -65,6 +66,16 @@ where
                     .collect()
             })
             .unwrap_or_default();
+        let exclusive_options = mso
+            .exclusive_options
+            .as_ref()
+            .map(|d| {
+                d.iter()
+                    .cloned()
+                    .filter(|i| *i < mso.options.len())
+                    .collect()
+            })
+            .unwrap_or_default();
 
         let input = match mso.filter_input_enabled {
             true => Some(Input::new_with(
@@ -87,6 +98,7 @@ where
             validator: mso.validator,
             error: None,
             checked: checked_options,
+            exclusive_options,
         })
     }
 
@@ -134,6 +146,13 @@ where
             None => return ActionResult::Clean,
         };
 
+        if self.exclusive_options.contains(idx) {
+            let idx = *idx;
+            self.checked.clear();
+            self.checked.insert(idx);
+            return ActionResult::Submit;
+        }
+
         if self.checked.contains(idx) {
             self.checked.remove(idx);
         } else {
@@ -141,6 +160,13 @@ where
         }
 
         ActionResult::NeedsRedraw
+    }
+
+    fn current_exclusive_index(&self) -> Option<usize> {
+        self.scored_options
+            .get(self.cursor_index)
+            .copied()
+            .filter(|i| self.exclusive_options.contains(i))
     }
 
     fn clear_input_if_needed(&mut self, action: MultiSelectPromptAction) -> ActionResult {
@@ -267,6 +293,15 @@ where
     }
 
     fn submit(&mut self) -> InquireResult<Option<Vec<ListOption<T>>>> {
+        // If the cursor is on an exclusive option, treat submission as if
+        // the user had picked only that option, regardless of any prior
+        // selections. This keeps Enter consistent with Space on exclusive
+        // rows.
+        if let Some(idx) = self.current_exclusive_index() {
+            self.checked.clear();
+            self.checked.insert(idx);
+        }
+
         let answer = match self.validate_current_answer()? {
             Validation::Valid => Some(self.get_final_answer()),
             Validation::Invalid(msg) => {
@@ -337,7 +372,7 @@ where
 
         let page = paginate(self.config.page_size, &choices, Some(self.cursor_index));
 
-        backend.render_options(page, &self.checked)?;
+        backend.render_options(page, &self.checked, &self.exclusive_options)?;
 
         if let Some(help_message) = self.help_message {
             backend.render_help_message(help_message)?;
